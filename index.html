@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#050b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SØRLANDET" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>SØRLANDET Weather Report — Multi-Model Marine Briefing</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter & JetBrains Mono for crisp instrument readouts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bridge: {
+              950: '#050b14',
+              900: '#0a1424',
+              800: '#102038',
+              700: '#1b3152',
+              600: '#274470',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth scrollbars for horizontal tables on mobile */
+    .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .table-scroll::-webkit-scrollbar-track { background: #0a1424; border-radius: 4px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #274470; border-radius: 4px; }
+    .table-scroll::-webkit-scrollbar-thumb:hover { background: #3b639e; }
+  </style>
+</head>
+<body class="bg-bridge-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-cyan-500/30">
+
+  <!-- Main App Container -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+
+    <!-- Top Header & Location Controls -->
+    <header class="bg-bridge-900/90 border border-bridge-700/80 rounded-2xl p-4 shadow-xl backdrop-blur">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Title & Live Status -->
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+              <path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/>
+              <path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/>
+              <path d="M12 10v4"/>
+              <path d="M12 2v3"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">SØRLANDET Weather Report</h1>
+              <span id="locationLabel" class="text-xs font-mono px-2 py-0.5 rounded-full bg-bridge-800 border border-bridge-600 text-cyan-300">Samos, GR</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Open-Meteo Multi-Model: <span class="text-slate-200 font-medium">ECMWF</span> vs <span class="text-slate-200 font-medium">ICON</span> vs <span class="text-slate-200 font-medium">GFS</span> · Units: kt / ° / °C / hPa / J/kg
+            </p>
+          </div>
+        </div>
+
+        <!-- Coordinate Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-bridge-950 border border-bridge-700 rounded-xl px-2.5 py-1.5">
+            <label for="latInput" class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Lat</label>
+            <input id="latInput" type="number" step="0.01" value="37.76"
+              class="w-16 sm:w-20 bg-transparent text-sm font-mono text-white focus:outline-none" />
+          </div>
+          <div class="flex items-center gap-1.5 bg-bridge-950 border border-bridge-700 rounded-xl px-2.5 py-1.5">
+            <label for="lonInput" class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Lon</label>
+            <input id="lonInput" type="number" step="0.01" value="26.97"
+              class="w-16 sm:w-20 bg-transparent text-sm font-mono text-white focus:outline-none" />
+          </div>
+          <button id="geoBtn" type="button"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50 text-xs font-semibold text-white transition flex items-center gap-1.5 shadow-lg shadow-emerald-950/40 active:scale-95">
+            <svg id="geoIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/>
+            </svg>
+            <span id="geoBtnText">Location Update</span>
+          </button>
+          <button id="refreshBtn" type="button"
+            class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white transition flex items-center gap-1.5 shadow-lg shadow-cyan-900/30 active:scale-95">
+            <svg id="refreshIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>
+            </svg>
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- Last Updated & Error Banner -->
+      <div class="mt-3 pt-3 border-t border-bridge-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-3 text-slate-400">
+          <div class="flex items-center gap-2">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="lastUpdated">Ready to fetch live data…</span>
+          </div>
+          <!-- Auto-Refresh Toggle & Countdown -->
+          <div class="flex items-center gap-2 bg-bridge-950/80 border border-bridge-800 rounded-lg px-2.5 py-1">
+            <button id="autoRefreshToggle" type="button" aria-pressed="true"
+              class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition">
+              <span id="autoRefreshDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span id="autoRefreshLabel">Auto: ON</span>
+            </button>
+            <span class="text-bridge-700">|</span>
+            <span id="autoRefreshCountdown" class="font-mono text-[11px] text-slate-300">Next: 30:00</span>
+          </div>
+        </div>
+        <!-- Color Legend -->
+        <div class="flex items-center gap-3 text-[11px] font-medium">
+          <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/80"></span>Calm / Low</span>
+          <span class="flex items-center gap-1 text-amber-400"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500/80"></span>Moderate / Caution</span>
+          <span class="flex items-center gap-1 text-rose-400"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500/80"></span>Strong / High</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Error / Notice Message Box (No alert()) -->
+    <div id="errorBanner" class="hidden bg-rose-950/70 border border-rose-500/60 text-rose-200 rounded-xl px-4 py-3 text-sm flex items-start gap-3">
+      <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <div class="flex-1">
+        <p class="font-semibold text-rose-100">Data Fetch Issue</p>
+        <p id="errorText" class="text-xs text-rose-200/90 mt-0.5"></p>
+      </div>
+    </div>
+
+    <!-- Synoptic / Quick Briefing Strip -->
+    <section id="briefingStrip" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <!-- Overall Status -->
+      <div class="col-span-2 md:col-span-1 bg-bridge-900 border border-bridge-700/80 rounded-2xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Sailing Status</span>
+        <div class="mt-2 flex items-center gap-2">
+          <span id="overallBadge" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-600">
+            LOADING
+          </span>
+        </div>
+        <span id="overallSub" class="text-[11px] text-slate-400 mt-1.5">Now (ECMWF)</span>
+      </div>
+
+      <!-- Current Wind + Rotated Arrow -->
+      <div class="bg-bridge-900 border border-bridge-700/80 rounded-2xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Wind Now</span>
+        <div class="mt-1.5 flex items-center gap-2">
+          <div id="windArrowWrap" class="w-8 h-8 rounded-full bg-bridge-800 border border-bridge-600 flex items-center justify-center transition-transform duration-500">
+            <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L19 21l-7-4-7 4L12 2z"/>
+            </svg>
+          </div>
+          <div class="font-mono leading-tight">
+            <div id="windNowVal" class="text-lg font-bold text-white">-- kt</div>
+            <div id="windNowDir" class="text-xs text-cyan-300">--°</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gusts -->
+      <div class="bg-bridge-900 border border-bridge-700/80 rounded-2xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Gusts Now</span>
+        <div class="mt-1.5 font-mono">
+          <div id="gustNowVal" class="text-lg font-bold text-white">-- kt</div>
+          <div id="gustNowSpread" class="text-[11px] text-slate-400">Model range --</div>
+        </div>
+      </div>
+
+      <!-- Pressure & Trend -->
+      <div class="bg-bridge-900 border border-bridge-700/80 rounded-2xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pressure (MSL/Sfc)</span>
+        <div class="mt-1.5 font-mono">
+          <div id="pressureNowVal" class="text-lg font-bold text-white">-- hPa</div>
+          <div id="pressureTrend" class="text-xs text-slate-300 flex items-center gap-1">Trend: --</div>
+        </div>
+      </div>
+
+      <!-- Marine Sea State -->
+      <div class="bg-bridge-900 border border-bridge-700/80 rounded-2xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Wave / Period</span>
+        <div class="mt-1.5 font-mono">
+          <div id="waveNowVal" class="text-lg font-bold text-white">-- m</div>
+          <div id="waveNowPeriod" class="text-xs text-slate-400">-- s · Swell -- m</div>
+        </div>
+      </div>
+
+      <!-- Temp & CAPE -->
+      <div class="bg-bridge-900 border border-bridge-700/80 rounded-2xl p-3.5 flex flex-col justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Temp / CAPE</span>
+        <div class="mt-1.5 font-mono">
+          <div id="tempNowVal" class="text-lg font-bold text-white">-- °C</div>
+          <div id="capeNowVal" class="text-xs text-slate-400">CAPE -- J/kg</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Day Selector Tabs + View Toggle -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div id="dayTabs" class="flex items-center gap-2 overflow-x-auto table-scroll pb-1">
+        <!-- Populated dynamically for Today + next 3 days -->
+      </div>
+
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <div class="inline-flex bg-bridge-900 border border-bridge-700 rounded-xl p-1">
+          <button id="viewSummaryBtn" type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition">
+            Model Summary
+          </button>
+          <button id="viewHourlyBtn" type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+            Hourly Breakdown
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Side-by-Side Model Comparison Summary Table -->
+    <section id="summarySection" class="bg-bridge-900 border border-bridge-700/80 rounded-2xl overflow-hidden shadow-xl">
+      <div class="px-4 py-3 border-b border-bridge-700/80 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="summaryTitle" class="text-sm sm:text-base font-bold text-white">Model Comparison — Daily Overview</h2>
+        <span class="text-[11px] font-mono text-slate-400">Day max/avg values · Strictly kt / ° / °C / mm / % / J/kg</span>
+      </div>
+      <div class="overflow-x-auto table-scroll">
+        <table class="w-full text-sm text-left border-collapse min-w-[640px]">
+          <thead class="bg-bridge-800/80 text-xs uppercase tracking-wider text-slate-300 border-b border-bridge-700">
+            <tr>
+              <th class="px-4 py-3 font-semibold w-48">Parameter</th>
+              <th class="px-4 py-3 font-semibold text-cyan-300 text-center">ECMWF (IFS 0.25°)</th>
+              <th class="px-4 py-3 font-semibold text-sky-300 text-center">ICON (Seamless)</th>
+              <th class="px-4 py-3 font-semibold text-indigo-300 text-center">GFS (Seamless)</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody" class="divide-y divide-bridge-800 font-mono text-xs sm:text-sm">
+            <tr>
+              <td colspan="4" class="px-4 py-8 text-center text-slate-400 font-sans">Loading Open-Meteo model data…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Hourly Breakdown Table (Toggleable) -->
+    <section id="hourlySection" class="hidden bg-bridge-900 border border-bridge-700/80 rounded-2xl overflow-hidden shadow-xl">
+      <div class="px-4 py-3 border-b border-bridge-700/80 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="hourlyTitle" class="text-sm sm:text-base font-bold text-white">Hourly Breakdown — 3-Hour Steps (ECMWF / ICON / GFS)</h2>
+        <div class="flex items-center gap-2 text-xs">
+          <label for="stepSelect" class="text-slate-400">Interval:</label>
+          <select id="stepSelect" class="bg-bridge-950 border border-bridge-700 rounded-lg px-2 py-1 text-slate-200 font-mono text-xs focus:outline-none">
+            <option value="1">1h</option>
+            <option value="3" selected>3h</option>
+          </select>
+        </div>
+      </div>
+      <div class="overflow-x-auto table-scroll">
+        <table class="w-full text-xs text-center border-collapse min-w-[820px]">
+          <thead class="bg-bridge-800/90 text-[11px] uppercase tracking-wider text-slate-300 border-b border-bridge-700">
+            <tr>
+              <th class="px-3 py-2.5 text-left sticky left-0 bg-bridge-800 z-10">Time</th>
+              <th class="px-2 py-2.5 text-cyan-300" colspan="2">ECMWF (kt / °)</th>
+              <th class="px-2 py-2.5 text-sky-300" colspan="2">ICON (kt / °)</th>
+              <th class="px-2 py-2.5 text-indigo-300" colspan="2">GFS (kt / °)</th>
+              <th class="px-2 py-2.5">Rain (mm/%)</th>
+              <th class="px-2 py-2.5">CAPE (J/kg)</th>
+              <th class="px-2 py-2.5">Wave (m/s)</th>
+              <th class="px-2 py-2.5">Temp (°C)</th>
+            </tr>
+          </thead>
+          <tbody id="hourlyTableBody" class="divide-y divide-bridge-800 font-mono">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Marine API Summary Card -->
+    <section class="bg-bridge-900 border border-bridge-700/80 rounded-2xl p-4 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/>
+            <path d="M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/>
+          </svg>
+          Marine Sea State (Selected Day — Open-Meteo Marine)
+        </h3>
+        <span class="text-[11px] font-mono text-slate-400">wave_height · wave_period · swell_wave_height</span>
+      </div>
+      <div id="marineGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+        <div class="bg-bridge-950/80 border border-bridge-800 rounded-xl p-3">
+          <div class="text-[11px] font-sans text-slate-400">Max Wave Height</div>
+          <div id="mMaxWave" class="text-base font-bold text-white mt-0.5">-- m</div>
+        </div>
+        <div class="bg-bridge-950/80 border border-bridge-800 rounded-xl p-3">
+          <div class="text-[11px] font-sans text-slate-400">Avg Wave Height</div>
+          <div id="mAvgWave" class="text-base font-bold text-white mt-0.5">-- m</div>
+        </div>
+        <div class="bg-bridge-950/80 border border-bridge-800 rounded-xl p-3">
+          <div class="text-[11px] font-sans text-slate-400">Dominant Period</div>
+          <div id="mPeriod" class="text-base font-bold text-white mt-0.5">-- s</div>
+        </div>
+        <div class="bg-bridge-950/80 border border-bridge-800 rounded-xl p-3">
+          <div class="text-[11px] font-sans text-slate-400">Max Swell Height</div>
+          <div id="mSwell" class="text-base font-bold text-white mt-0.5">-- m</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-500 pb-4">
+      Data sourced live from <span class="text-slate-400">api.open-meteo.com</span> & <span class="text-slate-400">marine-api.open-meteo.com</span> · No API key required · Verify with local notices before departure.
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATE & CONFIGURATION
+    // =========================================================================
+    const MODELS = [
+      { key: 'ecmwf_ifs025', label: 'ECMWF' },
+      { key: 'icon_seamless', label: 'ICON' },
+      { key: 'gfs_seamless', label: 'GFS' }
+    ];
+
+    const state = {
+      lat: 37.76,
+      lon: 26.97,
+      selectedDayIndex: 0,
+      viewMode: 'summary', // 'summary' | 'hourly'
+      hourlyStep: 3,
+      weatherData: null,
+      marineData: null,
+      days: [], // [{ dateStr, label, indices: [] }]
+      autoRefreshEnabled: true,
+      autoRefreshIntervalMs: 1800000, // 30 minutes
+      nextRefreshAt: Date.now() + 1800000,
+      autoRefreshTimerId: null,
+      countdownTimerId: null
+    };
+
+    // WMO weather code short descriptions
+    const WMO_LABELS = {
+      0: 'Clear', 1: 'Mainly clear', 2: 'Partly cloudy', 3: 'Overcast',
+      45: 'Fog', 48: 'Rime fog', 51: 'Lt drizzle', 53: 'Drizzle', 55: 'Hvy drizzle',
+      61: 'Lt rain', 63: 'Rain', 65: 'Hvy rain', 66: 'Frz rain', 67: 'Hvy frz rain',
+      71: 'Lt snow', 73: 'Snow', 75: 'Hvy snow', 77: 'Snow grains',
+      80: 'Lt showers', 81: 'Showers', 82: 'Hvy showers',
+      95: 'Thunderstorm', 96: 'T-storm hail', 99: 'Sev t-storm'
+    };
+
+    // =========================================================================
+    // COLOR-CODING & FORMATTING HELPERS
+    // =========================================================================
+    function riskClass(level) {
+      if (level === 'low') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+      if (level === 'mod') return 'bg-amber-500/15 text-amber-300 border border-amber-500/35';
+      if (level === 'high') return 'bg-rose-500/20 text-rose-300 border border-rose-500/45';
+      return 'bg-bridge-800/60 text-slate-300 border border-bridge-700';
+    }
+
+    function windLevel(kt) {
+      if (kt == null || isNaN(kt)) return 'none';
+      if (kt >= 22) return 'high';
+      if (kt >= 14) return 'mod';
+      return 'low';
+    }
+
+    function gustLevel(kt) {
+      if (kt == null || isNaN(kt)) return 'none';
+      if (kt >= 28) return 'high';
+      if (kt >= 18) return 'mod';
+      return 'low';
+    }
+
+    function rainLevel(mm, prob = 0) {
+      if ((mm != null && mm >= 5) || prob >= 70) return 'high';
+      if ((mm != null && mm >= 1) || prob >= 35) return 'mod';
+      return 'low';
+    }
+
+    function capeLevel(cape) {
+      if (cape == null || isNaN(cape)) return 'none';
+      if (cape >= 1000) return 'high';
+      if (cape >= 300) return 'mod';
+      return 'low';
+    }
+
+    function waveLevel(m) {
+      if (m == null || isNaN(m)) return 'none';
+      if (m >= 2.0) return 'high';
+      if (m >= 1.0) return 'mod';
+      return 'low';
+    }
+
+    function fmt(val, dec = 0, suffix = '') {
+      if (val == null || isNaN(val)) return 'n/a';
+      return `${Number(val).toFixed(dec)}${suffix}`;
+    }
+
+    function statsForIndices(arr, indices) {
+      const vals = indices.map(i => arr?.[i]).filter(v => v != null && !isNaN(v));
+      if (!vals.length) return { min: null, max: null, avg: null, sum: null };
+      const sum = vals.reduce((a, b) => a + b, 0);
+      return {
+        min: Math.min(...vals),
+        max: Math.max(...vals),
+        avg: sum / vals.length,
+        sum
+      };
+    }
+
+    // Circular mean for wind directions in degrees
+    function avgDirection(arr, indices) {
+      const vals = indices.map(i => arr?.[i]).filter(v => v != null && !isNaN(v));
+      if (!vals.length) return null;
+      let sinSum = 0, cosSum = 0;
+      vals.forEach(deg => {
+        const rad = (deg * Math.PI) / 180;
+        sinSum += Math.sin(rad);
+        cosSum += Math.cos(rad);
+      });
+      let mean = (Math.atan2(sinSum, cosSum) * 180) / Math.PI;
+      if (mean < 0) mean += 360;
+      return Math.round(mean);
+    }
+
+    function getModelSeries(hourly, varName, modelKey) {
+      return hourly[`${varName}_${modelKey}`] || hourly[varName] || [];
+    }
+
+    // =========================================================================
+    // DATA FETCHING (OPEN-METEO)
+    // =========================================================================
+    async function fetchAllData() {
+      const lat = parseFloat(document.getElementById('latInput').value);
+      const lon = parseFloat(document.getElementById('lonInput').value);
+      if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        showError('Please enter valid Latitude (-90 to 90) and Longitude (-180 to 180) values.');
+        return;
+      }
+
+      state.lat = lat;
+      state.lon = lon;
+      hideError();
+      setLoading(true);
+
+      const weatherParams = new URLSearchParams({
+        latitude: lat.toFixed(4),
+        longitude: lon.toFixed(4),
+        hourly: [
+          'wind_speed_10m',
+          'wind_gusts_10m',
+          'wind_direction_10m',
+          'precipitation',
+          'precipitation_probability',
+          'cloud_cover',
+          'temperature_2m',
+          'surface_pressure',
+          'cape',
+          'weather_code'
+        ].join(','),
+        models: MODELS.map(m => m.key).join(','),
+        wind_speed_unit: 'kn',
+        timezone: 'auto',
+        forecast_days: '4'
+      });
+
+      const marineParams = new URLSearchParams({
+        latitude: lat.toFixed(4),
+        longitude: lon.toFixed(4),
+        hourly: ['wave_height', 'wave_period', 'swell_wave_height'].join(','),
+        timezone: 'auto',
+        forecast_days: '4'
+      });
+
+      try {
+        const [wRes, mRes] = await Promise.all([
+          fetch(`https://api.open-meteo.com/v1/forecast?${weatherParams.toString()}`),
+          fetch(`https://marine-api.open-meteo.com/v1/marine?${marineParams.toString()}`)
+        ]);
+
+        if (!wRes.ok) throw new Error(`Weather API responded with HTTP ${wRes.status}`);
+        const wJson = await wRes.json();
+        const mJson = mRes.ok ? await mRes.json() : null;
+
+        state.weatherData = wJson;
+        state.marineData = mJson;
+
+        buildDays(wJson.hourly.time);
+        updateLocationBadge();
+        renderAll();
+
+        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        document.getElementById('lastUpdated').textContent = `Updated ${nowStr} (${wJson.timezone_abbreviation || 'local'})`;
+        document.getElementById('statusDot').className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]';
+        resetAutoRefreshCountdown();
+      } catch (err) {
+        console.error(err);
+        showError(`Could not reach Open-Meteo API (${err.message}). Check your internet connection or try again.`);
+        document.getElementById('statusDot').className = 'w-2 h-2 rounded-full bg-rose-500';
+        document.getElementById('lastUpdated').textContent = 'Offline / Fetch failed';
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function buildDays(times) {
+      const grouped = new Map();
+      times.forEach((iso, idx) => {
+        const dateStr = iso.split('T')[0];
+        if (!grouped.has(dateStr)) grouped.set(dateStr, []);
+        grouped.get(dateStr).push(idx);
+      });
+
+      const entries = Array.from(grouped.entries()).slice(0, 4);
+      state.days = entries.map(([dateStr, indices], i) => {
+        const d = new Date(`${dateStr}T12:00:00`);
+        const dayName = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+        return {
+          dateStr,
+          label: i === 0 ? `Today · ${dayName}` : dayName,
+          indices
+        };
+      });
+
+      if (state.selectedDayIndex >= state.days.length) state.selectedDayIndex = 0;
+    }
+
+    function updateLocationBadge() {
+      const el = document.getElementById('locationLabel');
+      const isSamos = Math.abs(state.lat - 37.76) < 0.15 && Math.abs(state.lon - 26.97) < 0.15;
+      el.textContent = isSamos ? 'Samos, GR' : `${state.lat.toFixed(2)}, ${state.lon.toFixed(2)}`;
+    }
+
+    function setLoading(isLoading) {
+      const icon = document.getElementById('refreshIcon');
+      const btn = document.getElementById('refreshBtn');
+      if (isLoading) {
+        icon.classList.add('animate-spin');
+        btn.disabled = true;
+      } else {
+        icon.classList.remove('animate-spin');
+        btn.disabled = false;
+      }
+    }
+
+    function showError(msg) {
+      document.getElementById('errorText').textContent = msg;
+      document.getElementById('errorBanner').classList.remove('hidden');
+    }
+
+    function hideError() {
+      document.getElementById('errorBanner').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // AUTO-REFRESH TIMER (30 MINUTES) & COUNTDOWN
+    // =========================================================================
+    function formatCountdown(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const secs = String(totalSec % 60).padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function updateCountdownDisplay() {
+      const el = document.getElementById('autoRefreshCountdown');
+      if (!state.autoRefreshEnabled) {
+        el.textContent = 'Paused';
+        el.className = 'font-mono text-[11px] text-slate-500';
+        return;
+      }
+      const remaining = state.nextRefreshAt - Date.now();
+      el.textContent = `Next: ${formatCountdown(remaining)}`;
+      el.className = 'font-mono text-[11px] text-slate-300';
+    }
+
+    function resetAutoRefreshCountdown() {
+      state.nextRefreshAt = Date.now() + state.autoRefreshIntervalMs;
+      updateCountdownDisplay();
+    }
+
+    function startAutoRefreshTimers() {
+      stopAutoRefreshTimers();
+      if (!state.autoRefreshEnabled) {
+        updateCountdownDisplay();
+        return;
+      }
+      resetAutoRefreshCountdown();
+      state.autoRefreshTimerId = setInterval(() => {
+        if (state.autoRefreshEnabled) {
+          fetchAllData();
+        }
+      }, state.autoRefreshIntervalMs);
+      state.countdownTimerId = setInterval(updateCountdownDisplay, 1000);
+    }
+
+    function stopAutoRefreshTimers() {
+      if (state.autoRefreshTimerId) {
+        clearInterval(state.autoRefreshTimerId);
+        state.autoRefreshTimerId = null;
+      }
+      if (state.countdownTimerId) {
+        clearInterval(state.countdownTimerId);
+        state.countdownTimerId = null;
+      }
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function renderAll() {
+      if (!state.weatherData) return;
+      renderBriefingStrip();
+      renderDayTabs();
+      renderSummaryTable();
+      renderHourlyTable();
+      renderMarineCard();
+    }
+
+    function getCurrentHourIndex() {
+      const times = state.weatherData.hourly.time;
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const target = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}`;
+      const idx = times.findIndex(t => t.startsWith(target));
+      return idx >= 0 ? idx : 0;
+    }
+
+    function renderBriefingStrip() {
+      const h = state.weatherData.hourly;
+      const idx = getCurrentHourIndex();
+
+      const ecWind = getModelSeries(h, 'wind_speed_10m', 'ecmwf_ifs025')[idx];
+      const ecDir = getModelSeries(h, 'wind_direction_10m', 'ecmwf_ifs025')[idx];
+      const ecGust = getModelSeries(h, 'wind_gusts_10m', 'ecmwf_ifs025')[idx];
+      const icGust = getModelSeries(h, 'wind_gusts_10m', 'icon_seamless')[idx];
+      const gfGust = getModelSeries(h, 'wind_gusts_10m', 'gfs_seamless')[idx];
+      const ecTemp = getModelSeries(h, 'temperature_2m', 'ecmwf_ifs025')[idx];
+      const ecCape = getModelSeries(h, 'cape', 'ecmwf_ifs025')[idx];
+
+      // Pressure & 3-hour trend
+      const pSeries = getModelSeries(h, 'surface_pressure', 'ecmwf_ifs025');
+      const pNow = pSeries[idx];
+      const pPrev = pSeries[Math.max(0, idx - 3)];
+      let trendHtml = 'Steady →';
+      if (pNow != null && pPrev != null) {
+        const diff = pNow - pPrev;
+        if (diff >= 0.8) trendHtml = `<span class="text-emerald-400">Rising ↗ (+${diff.toFixed(1)})</span>`;
+        else if (diff <= -0.8) trendHtml = `<span class="text-rose-400">Falling ↘ (${diff.toFixed(1)})</span>`;
+        else trendHtml = `<span class="text-slate-300">Steady → (${diff >= 0 ? '+' : ''}${diff.toFixed(1)})</span>`;
+      }
+
+      // Marine now
+      const mh = state.marineData?.hourly;
+      const wHeight = mh?.wave_height?.[idx];
+      const wPeriod = mh?.wave_period?.[idx];
+      const wSwell = mh?.swell_wave_height?.[idx];
+
+      // Wind arrow points where wind is blowing TO (deg + 180)
+      const arrowWrap = document.getElementById('windArrowWrap');
+      if (ecDir != null) {
+        arrowWrap.style.transform = `rotate(${(ecDir + 180) % 360}deg)`;
+      }
+
+      document.getElementById('windNowVal').textContent = fmt(ecWind, 1, ' kt');
+      document.getElementById('windNowDir').textContent = fmt(ecDir, 0, '°');
+
+      const gusts = [ecGust, icGust, gfGust].filter(v => v != null && !isNaN(v));
+      document.getElementById('gustNowVal').textContent = fmt(ecGust, 1, ' kt');
+      document.getElementById('gustNowSpread').textContent = gusts.length
+        ? `Range: ${Math.min(...gusts).toFixed(0)}–${Math.max(...gusts).toFixed(0)} kt`
+        : 'Range: n/a';
+
+      document.getElementById('pressureNowVal').textContent = fmt(pNow, 0, ' hPa');
+      document.getElementById('pressureTrend').innerHTML = trendHtml;
+
+      document.getElementById('waveNowVal').textContent = fmt(wHeight, 2, ' m');
+      document.getElementById('waveNowPeriod').textContent = `${fmt(wPeriod, 1, ' s')} · Swell ${fmt(wSwell, 2, ' m')}`;
+
+      document.getElementById('tempNowVal').textContent = fmt(ecTemp, 1, ' °C');
+      const cLvl = capeLevel(ecCape);
+      const cEl = document.getElementById('capeNowVal');
+      cEl.textContent = `CAPE ${fmt(ecCape, 0, ' J/kg')}`;
+      cEl.className = `text-xs font-medium ${cLvl === 'high' ? 'text-rose-400' : cLvl === 'mod' ? 'text-amber-400' : 'text-emerald-400'}`;
+
+      // Overall sailing status badge
+      const levels = [windLevel(ecWind), gustLevel(ecGust), capeLevel(ecCape), waveLevel(wHeight)];
+      const badge = document.getElementById('overallBadge');
+      if (levels.includes('high')) {
+        badge.textContent = 'CAUTION / HIGH';
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/50';
+      } else if (levels.includes('mod')) {
+        badge.textContent = 'MODERATE';
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50';
+      } else {
+        badge.textContent = 'FAVORABLE';
+        badge.className = 'inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50';
+      }
+    }
+
+    function renderDayTabs() {
+      const container = document.getElementById('dayTabs');
+      container.innerHTML = '';
+      state.days.forEach((day, idx) => {
+        const active = idx === state.selectedDayIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = day.label;
+        btn.className = active
+          ? 'whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold bg-cyan-600 text-white border border-cyan-400/50 shadow-md transition'
+          : 'whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium bg-bridge-900 text-slate-300 hover:text-white border border-bridge-700 hover:border-bridge-500 transition';
+        btn.addEventListener('click', () => {
+          state.selectedDayIndex = idx;
+          renderDayTabs();
+          renderSummaryTable();
+          renderHourlyTable();
+          renderMarineCard();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderSummaryTable() {
+      const day = state.days[state.selectedDayIndex];
+      const h = state.weatherData.hourly;
+      document.getElementById('summaryTitle').textContent = `Model Comparison — ${day.label}`;
+
+      const rows = [
+        {
+          label: 'Wind Speed (avg / max)',
+          render: m => {
+            const s = statsForIndices(getModelSeries(h, 'wind_speed_10m', m.key), day.indices);
+            const lvl = windLevel(s.max);
+            return `<span class="inline-block px-2.5 py-1 rounded-lg ${riskClass(lvl)}">${fmt(s.avg, 1)} / ${fmt(s.max, 1)} kt</span>`;
+          }
+        },
+        {
+          label: 'Wind Gusts (max)',
+          render: m => {
+            const s = statsForIndices(getModelSeries(h, 'wind_gusts_10m', m.key), day.indices);
+            const lvl = gustLevel(s.max);
+            return `<span class="inline-block px-2.5 py-1 rounded-lg ${riskClass(lvl)}">${fmt(s.max, 1)} kt</span>`;
+          }
+        },
+        {
+          label: 'Wind Direction (mean)',
+          render: m => {
+            const deg = avgDirection(getModelSeries(h, 'wind_direction_10m', m.key), day.indices);
+            if (deg == null) return 'n/a';
+            return `<span class="inline-flex items-center gap-1.5 text-slate-200">
+              <svg class="w-3.5 h-3.5 text-cyan-400" style="transform: rotate(${(deg + 180) % 360}deg)" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L19 21l-7-4-7 4L12 2z"/></svg>
+              ${deg}°
+            </span>`;
+          }
+        },
+        {
+          label: 'Precipitation (sum / max %)',
+          render: m => {
+            const r = statsForIndices(getModelSeries(h, 'precipitation', m.key), day.indices);
+            const p = statsForIndices(getModelSeries(h, 'precipitation_probability', m.key), day.indices);
+            const lvl = rainLevel(r.sum, p.max || 0);
+            return `<span class="inline-block px-2.5 py-1 rounded-lg ${riskClass(lvl)}">${fmt(r.sum, 1)} mm · ${fmt(p.max, 0)}%</span>`;
+          }
+        },
+        {
+          label: 'Cloud Cover (avg)',
+          render: m => {
+            const s = statsForIndices(getModelSeries(h, 'cloud_cover', m.key), day.indices);
+            return `<span class="text-slate-200">${fmt(s.avg, 0)} %</span>`;
+          }
+        },
+        {
+          label: 'CAPE / T-Storm (max)',
+          render: m => {
+            const s = statsForIndices(getModelSeries(h, 'cape', m.key), day.indices);
+            const lvl = capeLevel(s.max);
+            return `<span class="inline-block px-2.5 py-1 rounded-lg ${riskClass(lvl)}">${fmt(s.max, 0)} J/kg</span>`;
+          }
+        },
+        {
+          label: 'Air Temp (min / max)',
+          render: m => {
+            const s = statsForIndices(getModelSeries(h, 'temperature_2m', m.key), day.indices);
+            return `<span class="text-slate-100">${fmt(s.min, 1)} / ${fmt(s.max, 1)} °C</span>`;
+          }
+        },
+        {
+          label: 'Pressure (min / max)',
+          render: m => {
+            const s = statsForIndices(getModelSeries(h, 'surface_pressure', m.key), day.indices);
+            return `<span class="text-slate-300">${fmt(s.min, 0)}–${fmt(s.max, 0)} hPa</span>`;
+          }
+        },
+        {
+          label: 'Weather Code (worst)',
+          render: m => {
+            const s = statsForIndices(getModelSeries(h, 'weather_code', m.key), day.indices);
+            if (s.max == null) return 'n/a';
+            const label = WMO_LABELS[Math.round(s.max)] || `Code ${Math.round(s.max)}`;
+            const isStorm = s.max >= 95;
+            return `<span class="text-xs font-sans font-semibold ${isStorm ? 'text-rose-400' : 'text-slate-300'}">${label}</span>`;
+          }
+        }
+      ];
+
+      const tbody = document.getElementById('summaryTableBody');
+      tbody.innerHTML = rows.map(row => `
+        <tr class="hover:bg-bridge-800/40 transition">
+          <td class="px-4 py-3 font-sans font-medium text-slate-300">${row.label}</td>
+          ${MODELS.map(m => `<td class="px-4 py-3 text-center">${row.render(m)}</td>`).join('')}
+        </tr>
+      `).join('');
+    }
+
+    function renderHourlyTable() {
+      const day = state.days[state.selectedDayIndex];
+      const h = state.weatherData.hourly;
+      const mh = state.marineData?.hourly;
+      const step = state.hourlyStep;
+
+      document.getElementById('hourlyTitle').textContent = `Hourly Breakdown — ${day.label} (${step}h step)`;
+      const indices = day.indices.filter((_, pos) => pos % step === 0);
+
+      const tbody = document.getElementById('hourlyTableBody');
+      tbody.innerHTML = indices.map(idx => {
+        const timeStr = h.time[idx].split('T')[1].slice(0, 5);
+        const ecW = getModelSeries(h, 'wind_speed_10m', 'ecmwf_ifs025')[idx];
+        const ecD = getModelSeries(h, 'wind_direction_10m', 'ecmwf_ifs025')[idx];
+        const icW = getModelSeries(h, 'wind_speed_10m', 'icon_seamless')[idx];
+        const icD = getModelSeries(h, 'wind_direction_10m', 'icon_seamless')[idx];
+        const gfW = getModelSeries(h, 'wind_speed_10m', 'gfs_seamless')[idx];
+        const gfD = getModelSeries(h, 'wind_direction_10m', 'gfs_seamless')[idx];
+
+        const rainMm = getModelSeries(h, 'precipitation', 'ecmwf_ifs025')[idx];
+        const rainP = getModelSeries(h, 'precipitation_probability', 'ecmwf_ifs025')[idx];
+        const cape = getModelSeries(h, 'cape', 'ecmwf_ifs025')[idx];
+        const temp = getModelSeries(h, 'temperature_2m', 'ecmwf_ifs025')[idx];
+
+        const wave = mh?.wave_height?.[idx];
+        const wPer = mh?.wave_period?.[idx];
+
+        return `
+          <tr class="hover:bg-bridge-800/40 transition">
+            <td class="px-3 py-2 text-left font-semibold text-white sticky left-0 bg-bridge-900">${timeStr}</td>
+            <td class="px-2 py-2"><span class="px-1.5 py-0.5 rounded ${riskClass(windLevel(ecW))}">${fmt(ecW, 0)}</span></td>
+            <td class="px-2 py-2 text-slate-400">${fmt(ecD, 0, '°')}</td>
+            <td class="px-2 py-2"><span class="px-1.5 py-0.5 rounded ${riskClass(windLevel(icW))}">${fmt(icW, 0)}</span></td>
+            <td class="px-2 py-2 text-slate-400">${fmt(icD, 0, '°')}</td>
+            <td class="px-2 py-2"><span class="px-1.5 py-0.5 rounded ${riskClass(windLevel(gfW))}">${fmt(gfW, 0)}</span></td>
+            <td class="px-2 py-2 text-slate-400">${fmt(gfD, 0, '°')}</td>
+            <td class="px-2 py-2"><span class="px-1.5 py-0.5 rounded ${riskClass(rainLevel(rainMm, rainP || 0))}">${fmt(rainMm, 1)} / ${fmt(rainP, 0)}%</span></td>
+            <td class="px-2 py-2"><span class="px-1.5 py-0.5 rounded ${riskClass(capeLevel(cape))}">${fmt(cape, 0)}</span></td>
+            <td class="px-2 py-2"><span class="px-1.5 py-0.5 rounded ${riskClass(waveLevel(wave))}">${fmt(wave, 1)} / ${fmt(wPer, 0)}s</span></td>
+            <td class="px-2 py-2 text-slate-200">${fmt(temp, 1)}°C</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderMarineCard() {
+      const mh = state.marineData?.hourly;
+      const day = state.days[state.selectedDayIndex];
+      if (!mh || !day) {
+        ['mMaxWave', 'mAvgWave', 'mPeriod', 'mSwell'].forEach(id => {
+          document.getElementById(id).textContent = 'n/a';
+        });
+        return;
+      }
+
+      const wh = statsForIndices(mh.wave_height, day.indices);
+      const wp = statsForIndices(mh.wave_period, day.indices);
+      const sw = statsForIndices(mh.swell_wave_height, day.indices);
+
+      const maxEl = document.getElementById('mMaxWave');
+      maxEl.textContent = fmt(wh.max, 2, ' m');
+      const lvl = waveLevel(wh.max);
+      maxEl.className = `text-base font-bold mt-0.5 ${lvl === 'high' ? 'text-rose-400' : lvl === 'mod' ? 'text-amber-400' : 'text-emerald-400'}`;
+
+      document.getElementById('mAvgWave').textContent = fmt(wh.avg, 2, ' m');
+      document.getElementById('mPeriod').textContent = fmt(wp.avg, 1, ' s');
+      document.getElementById('mSwell').textContent = fmt(sw.max, 2, ' m');
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    document.getElementById('refreshBtn').addEventListener('click', fetchAllData);
+
+    document.getElementById('geoBtn').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        showError('Geolocation is not supported by this browser.');
+        return;
+      }
+      const geoBtn = document.getElementById('geoBtn');
+      const geoBtnText = document.getElementById('geoBtnText');
+      const geoIcon = document.getElementById('geoIcon');
+      geoBtn.disabled = true;
+      geoBtnText.textContent = 'Locating…';
+      geoIcon.classList.add('animate-spin');
+      hideError();
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          document.getElementById('latInput').value = pos.coords.latitude.toFixed(4);
+          document.getElementById('lonInput').value = pos.coords.longitude.toFixed(4);
+          geoBtn.disabled = false;
+          geoBtnText.textContent = 'Location Update';
+          geoIcon.classList.remove('animate-spin');
+          fetchAllData();
+        },
+        err => {
+          geoBtn.disabled = false;
+          geoBtnText.textContent = 'Location Update';
+          geoIcon.classList.remove('animate-spin');
+          showError(`Fresh GPS fix unavailable (${err.message}). Please check location permissions and try again.`);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
+    });
+
+    document.getElementById('autoRefreshToggle').addEventListener('click', () => {
+      state.autoRefreshEnabled = !state.autoRefreshEnabled;
+      const btn = document.getElementById('autoRefreshToggle');
+      const dot = document.getElementById('autoRefreshDot');
+      const label = document.getElementById('autoRefreshLabel');
+      btn.setAttribute('aria-pressed', String(state.autoRefreshEnabled));
+      if (state.autoRefreshEnabled) {
+        btn.className = 'flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        label.textContent = 'Auto: ON';
+        startAutoRefreshTimers();
+      } else {
+        btn.className = 'flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 hover:text-slate-300 transition';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+        label.textContent = 'Auto: OFF';
+        stopAutoRefreshTimers();
+        updateCountdownDisplay();
+      }
+    });
+
+    document.getElementById('viewSummaryBtn').addEventListener('click', () => {
+      state.viewMode = 'summary';
+      document.getElementById('summarySection').classList.remove('hidden');
+      document.getElementById('hourlySection').classList.add('hidden');
+      document.getElementById('viewSummaryBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition';
+      document.getElementById('viewHourlyBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+    });
+
+    document.getElementById('viewHourlyBtn').addEventListener('click', () => {
+      state.viewMode = 'hourly';
+      document.getElementById('summarySection').classList.add('hidden');
+      document.getElementById('hourlySection').classList.remove('hidden');
+      document.getElementById('viewHourlyBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition';
+      document.getElementById('viewSummaryBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+    });
+
+    document.getElementById('stepSelect').addEventListener('change', e => {
+      state.hourlyStep = parseInt(e.target.value, 10) || 3;
+      if (state.weatherData) renderHourlyTable();
+    });
+
+    // Initial load
+    window.addEventListener('DOMContentLoaded', () => {
+      fetchAllData();
+      startAutoRefreshTimers();
+    });
+  </script>
+</body>
+</html>
